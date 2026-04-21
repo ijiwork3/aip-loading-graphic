@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>v04-master4</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+#themeToggle {
+  position:fixed; top:20px; left:20px; z-index:200;
+  display:flex; align-items:center; gap:8px;
+  background:rgba(255,255,255,0.72); backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.90);
+  border-radius:40px; padding:7px 14px;
+  box-shadow:0 4px 16px rgba(108,82,198,0.10);
+  cursor:pointer; font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;
+  font-size:12px; font-weight:600; color:rgba(60,50,100,0.70);
+  transition:background 0.3s, color 0.3s; user-select:none;
+}
+body.dark #themeToggle { background:rgba(30,24,50,0.80); border-color:rgba(255,255,255,0.10); color:rgba(200,190,230,0.80); }
+body.dark { background:url('../master2/BG-dark.png') center center / cover no-repeat, #1a1628; }
+body {
+  width:100vw; height:100vh; overflow:hidden;
+  background:url('BG.png') center center / cover no-repeat;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif; position:relative;
+}
+
+/* orb */
+.bg-orb { position:fixed; border-radius:50%; pointer-events:none; }
+.orb1{width:580px;height:580px;background:radial-gradient(circle at 38% 38%,rgba(178,138,255,0.44) 0%,transparent 60%);filter:blur(90px);opacity:0.74;top:-150px;left:-130px;animation:orb1 16s ease-in-out infinite alternate;}
+.orb2{width:480px;height:480px;background:radial-gradient(circle at 55% 55%,rgba(98,195,255,0.40) 0%,transparent 62%);filter:blur(94px);opacity:0.70;bottom:-120px;right:-100px;animation:orb2 20s ease-in-out infinite alternate;}
+.orb3{width:320px;height:320px;background:radial-gradient(circle at 50% 50%,rgba(195,165,255,0.36) 0%,transparent 62%);filter:blur(74px);opacity:0.64;top:36%;left:60%;animation:orb3 13s ease-in-out infinite alternate;}
+.orb4{width:240px;height:240px;background:radial-gradient(circle at 50% 50%,rgba(148,205,255,0.34) 0%,transparent 62%);filter:blur(64px);opacity:0.60;top:8%;right:12%;animation:orb4 9s ease-in-out infinite alternate;}
+.orb5{width:200px;height:200px;background:radial-gradient(circle at 50% 50%,rgba(255,178,198,0.22) 0%,transparent 62%);filter:blur(80px);opacity:0.48;bottom:5%;left:38%;animation:orb5 11s ease-in-out infinite alternate;}
+@keyframes orb1{0%{transform:translate(0,0)scale(1)}100%{transform:translate(65px,45px)scale(1.18)}}
+@keyframes orb2{0%{transform:translate(0,0)scale(1)}100%{transform:translate(-55px,-38px)scale(1.12)}}
+@keyframes orb3{0%{transform:translate(0,0)scale(1)}100%{transform:translate(-42px,32px)scale(0.88)}}
+@keyframes orb4{0%{transform:translate(0,0)scale(1)}100%{transform:translate(20px,-25px)scale(1.08)}}
+@keyframes orb5{0%{transform:translate(0,0)scale(1)}100%{transform:translate(-30px,20px)scale(1.15)}}
+
+/* ── 씬 (캔버스 상단 + 썸네일 하단, 간격 벌림) ── */
+.scene {
+  position:relative; width:560px; height:380px;
+  perspective:1000px; z-index:1; flex-shrink:0;
+}
+
+/* 발표 팁 배너 — 하단 40px 위, 0.5 스케일 */
+.tip-banner {
+  position:fixed; left:50%; bottom:40px;
+  transform:translateX(-50%) scale(0.5);
+  transform-origin:bottom center;
+  z-index:150; pointer-events:none;
+}
+.tip-banner img { display:block; }
+
+/* ── 메인 캔버스 (Stage1/2 공용): 씬 상단 배치 ── */
+/* Stage1: 360×202, Stage2: 432×242 — JS로 제어 */
+#canvas {
+  position:absolute;
+  border-radius:16px; overflow:hidden;
+  background:linear-gradient(155deg,rgba(255,254,255,0.97),rgba(251,249,255,0.95),rgba(249,253,255,0.96));
+  backdrop-filter:blur(40px) saturate(2.1) brightness(1.04);
+  -webkit-backdrop-filter:blur(40px) saturate(2.1) brightness(1.04);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.99) inset,
+    inset 1px 0 0 rgba(255,255,255,0.62),
+    inset -1px 0 0 rgba(255,255,255,0.42),
+    0 20px 60px rgba(108,82,198,0.10);
+  opacity:0; z-index:2;
+  transition:width 0.6s cubic-bezier(0.16,1,0.3,1), height 0.6s cubic-bezier(0.16,1,0.3,1),
+             top 0.6s cubic-bezier(0.16,1,0.3,1), left 0.6s cubic-bezier(0.16,1,0.3,1);
+}
+body.dark #canvas {
+  background:linear-gradient(155deg,rgba(52,42,82,0.93),rgba(46,38,76,0.91),rgba(44,48,78,0.93));
+  box-shadow:inset 0 0 12px 2px rgba(80,60,112,0.55), 0 20px 60px rgba(255,255,255,0.03);
+}
+#canvas::before {
+  content:''; position:absolute; top:-50%; left:-60%; width:60%; height:200%;
+  background:linear-gradient(105deg,transparent,rgba(255,255,255,0.12),transparent);
+  animation:glassShimmer 8s ease-in-out infinite; pointer-events:none; z-index:1;
+}
+#canvas::after {
+  content:''; position:absolute; inset:0; border-radius:16px; pointer-events:none; z-index:100;
+  box-shadow:inset 0 0 12px 2px rgba(226,235,245,0.90);
+}
+body.dark #canvas::after { box-shadow:inset 0 0 12px 2px rgba(60,44,88,0.55); }
+@keyframes glassShimmer{0%{transform:translateX(0);opacity:0}10%{opacity:1}40%{transform:translateX(800px);opacity:0.6}50%{transform:translateX(900px);opacity:0}100%{transform:translateX(900px);opacity:0}}
+
+/* ── BC 패널 (배경 없음, 요소만 이동) ── */
+.bc-panel {
+  position:absolute;
+  overflow:hidden;
+  background:transparent;
+  box-shadow:none;
+  opacity:0; z-index:5; pointer-events:none;
+  display:flex; flex-direction:column;
+}
+
+/* ── BC 내부 공통 ── 캔버스 inset 링 12px 안쪽으로 여백 */
+.bc-inner { width:100%; height:100%; display:flex; flex-direction:column; padding:28px 20px 22px; overflow:hidden; }
+
+/* 텍스트 라인 */
+.tl-h  { height:8px;  border-radius:4px; flex-shrink:0; background:linear-gradient(90deg,rgba(108,68,205,0.78),rgba(72,112,228,0.54),rgba(82,122,218,0.30)); }
+.tl-m  { height:5px;  border-radius:3px; flex-shrink:0; background:linear-gradient(90deg,rgba(118,82,210,0.46),rgba(98,118,210,0.22)); }
+.tl-s  { height:4px;  border-radius:3px; flex-shrink:0; background:linear-gradient(90deg,rgba(118,82,210,0.26),rgba(98,118,210,0.12)); }
+body.dark .tl-h { background:linear-gradient(90deg,rgba(168,128,255,0.75),rgba(118,162,255,0.52),rgba(88,132,248,0.28)); }
+body.dark .tl-m { background:linear-gradient(90deg,rgba(148,108,245,0.42),rgba(108,138,245,0.22)); }
+body.dark .tl-s { background:linear-gradient(90deg,rgba(138,98,235,0.26),rgba(108,128,235,0.14)); }
+
+/* 통합 텍스트 라인 */
+.tl {
+  border-radius:3px; flex-shrink:0;
+  background:linear-gradient(90deg,rgba(118,82,210,0.42),rgba(98,118,210,0.20));
+  transform-origin:left center;
+}
+.tl.h { height:8px; border-radius:4px; background:linear-gradient(90deg,rgba(108,68,205,0.78),rgba(72,112,228,0.54),rgba(82,122,218,0.30)); }
+.tl.m { height:5px; }
+.tl.s { height:4px; background:linear-gradient(90deg,rgba(118,82,210,0.26),rgba(98,118,210,0.12)); }
+body.dark .tl   { background:linear-gradient(90deg,rgba(148,108,245,0.42),rgba(108,138,245,0.22)); }
+body.dark .tl.h { background:linear-gradient(90deg,rgba(168,128,255,0.75),rgba(118,162,255,0.52),rgba(88,132,248,0.28)); }
+body.dark .tl.s { background:linear-gradient(90deg,rgba(138,98,235,0.26),rgba(108,128,235,0.14)); }
+
+/* 막대 */
+.bar { flex:1; border-radius:3px 3px 0 0; min-width:0; }
+/* 범례 닷 */
+.dot { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+/* 불릿 (이모지 자리) */
+.bullet { width:8px; height:8px; border-radius:3px; flex-shrink:0; margin-top:2px;
+  background:linear-gradient(135deg,rgba(138,88,238,0.72),rgba(82,132,228,0.54)); }
+body.dark .bullet { background:linear-gradient(135deg,rgba(168,128,255,0.72),rgba(118,162,255,0.52)); }
+
+/* Stage2 전용 인터랙션 — 타이핑·페이드 */
+.s2-mode .tl     { transform:scaleX(0); animation:typLine var(--typDur,620ms) cubic-bezier(0.33,1,0.68,1) var(--typDel,0ms) forwards; }
+.s2-mode .img-block, .s2-mode svg, .s2-mode .bar, .s2-mode .dot, .s2-mode .bullet {
+  opacity:0; animation:fadeImg var(--fadDur,640ms) ease-out var(--fadDel,0ms) forwards;
+}
+@keyframes typLine { from{transform:scaleX(0)} to{transform:scaleX(1)} }
+@keyframes fadeImg { from{opacity:0;transform:scale(0.94)} to{opacity:1;transform:scale(1)} }
+
+/* 이미지 블록 */
+.img-block { border-radius:8px; flex-shrink:0; position:relative; overflow:hidden; }
+.img-block::after { content:''; position:absolute; top:0; left:0; right:0; height:40%; background:linear-gradient(180deg,rgba(255,255,255,0.22),transparent); }
+body.dark .img-block::after { background:linear-gradient(180deg,rgba(255,255,255,0.08),transparent); }
+
+/* 팔레트 */
+.img-a { background:linear-gradient(145deg,rgba(148,205,255,0.72) 0%,rgba(168,148,255,0.60) 60%,rgba(195,145,248,0.44) 100%); }
+.img-b { background:linear-gradient(145deg,rgba(98,178,255,0.66) 0%,rgba(138,188,255,0.55) 50%,rgba(108,165,248,0.44) 100%); }
+.img-c { background:linear-gradient(135deg,rgba(178,218,255,0.65) 0%,rgba(158,175,255,0.54) 55%,rgba(188,162,255,0.42) 100%); }
+.img-d { background:linear-gradient(145deg,rgba(128,178,255,0.70) 0%,rgba(108,148,248,0.58) 50%,rgba(88,128,228,0.44) 100%); }
+
+/* ── Pool 썸네일 갤러리 — 씬 하단 ── */
+.thumb-gallery {
+  display:none;
+}
+.thumb {
+  width:84px; height:64px;
+  border-radius:7px;
+  background:rgba(255,255,255,0.92);
+  border:1px solid rgba(255,255,255,0.90);
+  box-shadow:0 4px 14px rgba(108,82,198,0.08),0 1px 4px rgba(108,82,198,0.04),0 1px 0 rgba(255,255,255,0.98) inset;
+  overflow:hidden; position:relative; flex-shrink:0;
+  opacity:0.35;
+  transition:opacity 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  padding:6px 6px;
+  display:flex; flex-direction:row; gap:4px;
+}
+.tmini-half { flex:1; display:flex; flex-direction:column; gap:3px; min-width:0; overflow:hidden; }
+.thumb.active { opacity:1; box-shadow:0 6px 18px rgba(108,82,198,0.18),0 2px 6px rgba(108,82,198,0.08),0 0 0 1.5px rgba(138,88,248,0.55); }
+body.dark .thumb { background:rgba(34,26,58,0.95); border-color:rgba(255,255,255,0.08); box-shadow:0 4px 14px rgba(0,0,0,0.22),0 1px 0 rgba(255,255,255,0.05) inset; }
+body.dark .thumb.active { box-shadow:0 6px 18px rgba(0,0,0,0.32),0 0 0 1.5px rgba(168,118,248,0.55); }
+
+/* 썸네일 내부 미니 레이아웃 (완성된 형태) */
+.tmini-h  { height:3px; border-radius:1.5px; background:linear-gradient(90deg,rgba(108,68,205,0.65),rgba(82,122,218,0.35)); flex-shrink:0; }
+.tmini-m  { height:2px; border-radius:1.5px; background:linear-gradient(90deg,rgba(118,82,210,0.38),rgba(98,118,210,0.18)); flex-shrink:0; }
+.tmini-s  { height:2px; border-radius:1.5px; background:linear-gradient(90deg,rgba(118,82,210,0.22),rgba(98,118,210,0.10)); flex-shrink:0; }
+body.dark .tmini-h { background:linear-gradient(90deg,rgba(168,128,255,0.65),rgba(118,162,255,0.38)); }
+body.dark .tmini-m { background:linear-gradient(90deg,rgba(148,108,245,0.38),rgba(108,138,245,0.20)); }
+body.dark .tmini-s { background:linear-gradient(90deg,rgba(138,98,235,0.22),rgba(108,128,235,0.12)); }
+
+.tmini-img { border-radius:3px; background:linear-gradient(145deg,rgba(148,205,255,0.60),rgba(168,148,255,0.48)); flex-shrink:0; }
+.tmini-bar { border-radius:2px 2px 0 0; background:linear-gradient(180deg,rgba(128,88,225,0.60),rgba(108,68,205,0.42)); }
+.tmini-donut {
+  width:22px; height:22px; border-radius:50%; flex-shrink:0;
+  background:conic-gradient(rgba(108,68,205,0.65) 0% 55%,rgba(155,145,248,0.48) 55% 82%,rgba(82,132,228,0.38) 82% 100%);
+  position:relative;
+}
+.tmini-donut::after { content:''; position:absolute; top:7px; left:7px; right:7px; bottom:7px; border-radius:50%; background:rgba(255,255,255,0.94); }
+body.dark .tmini-donut::after { background:rgba(34,26,58,0.95); }
+
+.tmini-bulletRow { display:flex; align-items:center; gap:3px; }
+.tmini-dot { width:3px; height:3px; border-radius:50%; background:rgba(108,68,205,0.70); flex-shrink:0; }
+body.dark .tmini-dot { background:rgba(168,128,255,0.70); }
+
+/* ── Stage2 캔버스 ── */
+#canvas.s2 { width:432px; height:242px; }
+
+/* (BC 중앙 경계선 제거됨 — 디자인 요청) */
+
+/* ── 덱 (Stage3) ── */
+.deck-container { position:absolute; width:320px; height:180px; left:calc(50% - 160px); top:40px; transform-style:preserve-3d; opacity:0; }
+.deck-card { position:absolute; width:320px; height:180px; background:linear-gradient(150deg,rgba(255,253,255,0.97),rgba(248,244,255,0.95)); backdrop-filter:blur(36px) saturate(2.0); -webkit-backdrop-filter:blur(36px) saturate(2.0); border-radius:14px; box-shadow:inset 0 0 0 1px rgba(255,255,255,0.70), 0 4px 18px rgba(108,82,198,0.05); overflow:hidden; opacity:0; transform:translateZ(0) translateY(0); backface-visibility:hidden; transform-origin:bottom center; }
+body.dark .deck-card { background:linear-gradient(150deg,rgba(34,26,58,0.96),rgba(28,22,52,0.94)); box-shadow:inset 0 0 12px 2px rgba(60,44,88,0.39); }
+.dc-body { padding:18px 20px; width:100%; height:100%; display:flex; flex-direction:column; }
+.dc-hbar { height:8px; border-radius:5px; background:linear-gradient(90deg,rgba(118,72,210,0.55),rgba(72,132,228,0.44)); margin-bottom:14px; flex-shrink:0; }
+.dc-line { height:5px; border-radius:3px; background:linear-gradient(90deg,rgba(118,88,210,0.22),rgba(98,108,210,0.14)); margin-bottom:8px; flex-shrink:0; }
+.dc-img  { flex:1; border-radius:10px; background:linear-gradient(148deg,rgba(195,172,255,0.50),rgba(155,205,255,0.44)); margin-top:4px; }
+.dc-two  { flex:1; display:flex; gap:12px; margin-top:4px; }
+.dc-col  { flex:1; border-radius:8px; background:linear-gradient(150deg,rgba(128,95,215,0.16),rgba(108,125,215,0.10)); }
+body.dark .dc-line { background:linear-gradient(90deg,rgba(148,118,238,0.24),rgba(118,138,238,0.15)); }
+body.dark .dc-img  { background:linear-gradient(148deg,rgba(80,55,168,0.50),rgba(60,90,178,0.44)); }
+
+.particle-container { position:absolute; width:100%; height:100%; pointer-events:none; overflow:hidden; border-radius:14px; }
+
+/* ── 타이틀 / 서브타이틀 ── */
+.stage-title {
+  font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;
+  font-size:28px; font-weight:600; line-height:36px;
+  color:#3A3C46; letter-spacing:-0.3px;
+}
+.stage-sub {
+  margin-top:8px;
+  font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;
+  font-size:14px; font-weight:400; line-height:146%;
+  color:#515462;
+}
+body.dark .stage-title { color:#E8E4F4; }
+body.dark .stage-sub { color:rgba(200,192,228,0.70); }
+
+/* 디버그 버튼 */
+.dbg-btns { position:fixed; top:20px; right:20px; display:flex; gap:8px; z-index:200; }
+.dbg-btns button {
+  background:rgba(255,255,255,0.72); backdrop-filter:blur(20px); -webkit-backdrop-filter:blur(20px);
+  border:1px solid rgba(255,255,255,0.90); border-radius:40px; padding:7px 14px;
+  box-shadow:0 4px 16px rgba(108,82,198,0.10);
+  font-family:'Pretendard Variable','Pretendard',-apple-system,sans-serif;
+  font-size:12px; font-weight:600; color:rgba(60,50,100,0.70); cursor:pointer;
+}
+.dbg-btns button:hover { background:rgba(255,255,255,0.92); }
+body.dark .dbg-btns button { background:rgba(30,24,50,0.80); border-color:rgba(255,255,255,0.10); color:rgba(200,190,230,0.80); }
+</style>
+</head>
+<body>
+
+<div class="bg-orb orb1"></div><div class="bg-orb orb2"></div><div class="bg-orb orb3"></div>
+<div class="bg-orb orb4"></div><div class="bg-orb orb5"></div>
+
+<div class="dbg-btns">
+  <button onclick="jumpToStage(1)">1단계</button>
+  <button onclick="jumpToStage(2)">2단계</button>
+  <button onclick="jumpToStage(3)">3단계</button>
+</div>
+
+<button id="themeToggle" onclick="toggleTheme()">
+  <span id="toggleIcon">☀️</span>
+  <span id="toggleLabel">라이트</span>
+</button>
+
+<div class="tip-banner"><img src="tip-banner.png" alt="발표 팁"></div>
+
+<div style="display:flex;flex-direction:column;align-items:center;gap:48px;height:100vh;justify-content:center;">
+
+<div style="text-align:center;">
+  <div class="stage-title" id="stageTitle">슬라이드를 만들고 있어요</div>
+  <div class="stage-sub" id="stageSub">최대 3분까지 걸릴 수 있어요.</div>
+</div>
+
+<div class="scene" id="scene">
+
+  <!-- 공용 캔버스 (씬 상단) -->
+  <div id="canvas"></div>
+
+  <!-- Pool 썸네일 갤러리 (6종 — 템플릿 1:1 매칭, 좌/우 각 완성형 축소판) -->
+  <div class="thumb-gallery" id="thumbGallery">
+    <!-- T0 : L=이미지+캡션 / R=불릿 -->
+    <div class="thumb" id="thumb0">
+      <div class="tmini-half tmini-half-l">
+        <div class="tmini-h" style="width:60%"></div>
+        <div class="tmini-img" style="flex:1;"></div>
+        <div class="tmini-m" style="width:80%"></div>
+      </div>
+      <div class="tmini-half tmini-half-r" style="justify-content:center;">
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;"></div></div>
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;width:80%"></div></div>
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;width:64%"></div></div>
+      </div>
+    </div>
+    <!-- T1 : L=텍스트 / R=막대 -->
+    <div class="thumb" id="thumb1">
+      <div class="tmini-half tmini-half-l">
+        <div class="tmini-h" style="width:72%"></div>
+        <div class="tmini-m" style="width:90%"></div>
+        <div class="tmini-s" style="width:76%"></div>
+        <div class="tmini-m" style="width:82%"></div>
+      </div>
+      <div class="tmini-half tmini-half-r">
+        <div class="tmini-h" style="width:50%"></div>
+        <div style="flex:1;display:flex;align-items:flex-end;gap:2px;min-height:0;">
+          <div class="tmini-bar" style="flex:1;height:50%;"></div>
+          <div class="tmini-bar" style="flex:1;height:82%;"></div>
+          <div class="tmini-bar" style="flex:1;height:40%;"></div>
+          <div class="tmini-bar" style="flex:1;height:68%;"></div>
+        </div>
+      </div>
+    </div>
+    <!-- T2 : L=도넛 / R=텍스트 -->
+    <div class="thumb" id="thumb2">
+      <div class="tmini-half tmini-half-l" style="align-items:center;justify-content:center;">
+        <div class="tmini-donut"></div>
+      </div>
+      <div class="tmini-half tmini-half-r">
+        <div class="tmini-h" style="width:72%"></div>
+        <div class="tmini-m" style="width:88%"></div>
+        <div class="tmini-s" style="width:66%"></div>
+        <div class="tmini-m" style="width:78%"></div>
+      </div>
+    </div>
+    <!-- T3 : L=불릿 / R=이미지+캡션 -->
+    <div class="thumb" id="thumb3">
+      <div class="tmini-half tmini-half-l" style="justify-content:center;">
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;"></div></div>
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;width:78%"></div></div>
+        <div class="tmini-bulletRow"><div class="tmini-dot"></div><div class="tmini-m" style="flex:1;width:62%"></div></div>
+      </div>
+      <div class="tmini-half tmini-half-r">
+        <div class="tmini-h" style="width:58%"></div>
+        <div class="tmini-img" style="flex:1;background:linear-gradient(145deg,rgba(178,218,255,0.62),rgba(158,175,255,0.48));"></div>
+        <div class="tmini-m" style="width:76%"></div>
+      </div>
+    </div>
+    <!-- T4 : L=막대 / R=도넛 -->
+    <div class="thumb" id="thumb4">
+      <div class="tmini-half tmini-half-l">
+        <div class="tmini-h" style="width:52%"></div>
+        <div style="flex:1;display:flex;align-items:flex-end;gap:2px;min-height:0;">
+          <div class="tmini-bar" style="flex:1;height:48%;"></div>
+          <div class="tmini-bar" style="flex:1;height:88%;"></div>
+          <div class="tmini-bar" style="flex:1;height:42%;"></div>
+          <div class="tmini-bar" style="flex:1;height:72%;"></div>
+        </div>
+      </div>
+      <div class="tmini-half tmini-half-r" style="align-items:center;justify-content:center;">
+        <div class="tmini-donut"></div>
+      </div>
+    </div>
+    <!-- T5 : L=이미지스택 / R=텍스트 -->
+    <div class="thumb" id="thumb5">
+      <div class="tmini-half tmini-half-l">
+        <div class="tmini-img" style="flex:1;"></div>
+        <div class="tmini-img" style="flex:1;background:linear-gradient(145deg,rgba(178,218,255,0.58),rgba(158,175,255,0.46));"></div>
+      </div>
+      <div class="tmini-half tmini-half-r">
+        <div class="tmini-h" style="width:68%"></div>
+        <div class="tmini-m" style="width:90%"></div>
+        <div class="tmini-s" style="width:74%"></div>
+        <div class="tmini-m" style="width:64%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 덱 -->
+  <div class="deck-container" id="deckContainer">
+    <div class="deck-card" id="dc0"><div class="dc-body">
+      <div class="dc-hbar" style="width:55%;background:linear-gradient(90deg,rgba(108,62,215,0.58),rgba(62,128,228,0.46))"></div>
+      <div class="dc-line" style="width:82%"></div><div class="dc-line" style="width:68%"></div><div class="dc-line" style="width:74%"></div>
+      <div class="dc-img" style="background:linear-gradient(148deg,rgba(185,158,255,0.52),rgba(148,205,255,0.46))"></div>
+    </div></div>
+    <div class="deck-card" id="dc1"><div class="dc-body">
+      <div class="dc-hbar" style="width:50%;background:linear-gradient(90deg,rgba(62,148,228,0.55),rgba(62,208,198,0.44))"></div>
+      <div class="dc-two">
+        <div class="dc-col" style="background:linear-gradient(150deg,rgba(112,178,248,0.22),rgba(88,208,218,0.14))"></div>
+        <div class="dc-col" style="background:linear-gradient(150deg,rgba(88,148,238,0.20),rgba(72,188,208,0.12))"></div>
+      </div>
+    </div></div>
+    <div class="deck-card" id="dc2"><div class="dc-body">
+      <div class="dc-hbar" style="width:62%;background:linear-gradient(90deg,rgba(148,88,228,0.52),rgba(198,88,198,0.40))"></div>
+      <div class="dc-line" style="width:90%"></div><div class="dc-line" style="width:76%"></div>
+      <div class="dc-line" style="width:84%"></div><div class="dc-line" style="width:64%"></div>
+    </div></div>
+    <div class="deck-card" id="dc3"><div class="dc-body">
+      <div class="dc-img" style="flex:0.5;background:linear-gradient(135deg,rgba(168,212,255,0.55),rgba(178,162,255,0.44))"></div>
+      <div style="margin-top:12px">
+        <div class="dc-hbar" style="width:48%;background:linear-gradient(90deg,rgba(88,158,245,0.52),rgba(118,108,228,0.40))"></div>
+        <div class="dc-line" style="width:70%"></div><div class="dc-line" style="width:58%"></div>
+      </div>
+    </div></div>
+    <div class="deck-card" id="dc4"><div class="dc-body">
+      <div class="dc-hbar" style="width:60%;background:linear-gradient(90deg,rgba(118,72,210,0.56),rgba(72,132,228,0.45))"></div>
+      <div style="flex:1;display:flex;gap:12px;margin-top:6px;">
+        <div style="flex:1;display:flex;flex-direction:column;gap:7px;">
+          <div class="dc-line" style="width:88%"></div><div class="dc-line" style="width:72%"></div>
+          <div class="dc-line" style="width:92%"></div><div class="dc-line" style="width:64%"></div>
+        </div>
+        <div style="width:80px;flex-shrink:0;border-radius:9px;background:linear-gradient(148deg,rgba(138,195,255,0.56),rgba(168,158,255,0.44));"></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="particle-container" id="particleContainer"></div>
+</div>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  AIP 로딩 그래픽 v04-master4 (재설계)
+//
+//  Stage0: 캔버스 등장 → 썸네일 5개 노출 → 슬라이드 쌍 하이라이트 →
+//          좌/우 요소(완성형)가 썸네일에서 날아와 캔버스 위에 얹힘 →
+//          잠깐 유지 → fade-out (×8 슬라이드, 각 3초, 총 24초)
+//  Stage2: 더 큰 캔버스에 동일 BC들이 등장 (×6 슬라이드)
+//  Stage3: 덱 fan-out + breathe (무한루프)
+// ══════════════════════════════════════════════════════════════
+
+const eO  = t=>1-Math.pow(1-t,3);
+const eO4 = t=>1-Math.pow(1-t,4);
+const eOU = t=>t===0?0:1-Math.pow(2,-10*t);
+const lerp= (a,b,t)=>a+(b-a)*t;
+let _runToken = 0;
+const wait= ms=>{
+  const tok=_runToken;
+  return new Promise((res,rej)=>setTimeout(()=>{ if(tok!==_runToken) rej(new Error('aborted')); else res(); }, ms));
+};
+function animA(dur,ease,cb){
+  const tok=_runToken;
+  return new Promise((res,rej)=>{
+    const s=performance.now();
+    function f(n){
+      if(tok!==_runToken){ rej(new Error('aborted')); return; }
+      const t=Math.min((n-s)/dur,1);
+      cb(ease(t));
+      if(t<1){
+        if(document.hidden) setTimeout(()=>f(performance.now()),16);
+        else requestAnimationFrame(f);
+      } else res();
+    }
+    if(document.hidden) setTimeout(()=>f(performance.now()),16);
+    else requestAnimationFrame(f);
+  });
+}
+
+// ── 씬 좌표 ──
+// 씬 560×460
+// Stage1 캔버스: 360×202, 씬 상단 (y=12)
+// Stage2 캔버스: 432×242, 씬 상단 (y=12)
+const SCENE_W=560, SCENE_H=460;
+const S1W=360, S1H=202, S1X=(SCENE_W-S1W)/2, S1Y=12;
+const S2W=432, S2H=242, S2X=(SCENE_W-S2W)/2, S2Y=12;
+
+// BC 패널 크기 (Stage1)
+const BC_W = S1W/2;
+const BC_H = S1H;
+
+// ── 레이아웃 A~E: 썸네일 5종과 1:1 매칭 ──
+// 각 레이아웃은 완성형 HTML을 반환 (내용이 이미 채워져 있음)
+const IMG = {
+  A:'linear-gradient(145deg,rgba(138,195,255,0.68),rgba(155,145,248,0.54))',
+  B:'linear-gradient(145deg,rgba(168,195,255,0.62),rgba(128,175,248,0.50))',
+  C:'linear-gradient(135deg,rgba(168,212,255,0.60),rgba(178,162,255,0.48))',
+  D:'linear-gradient(145deg,rgba(148,185,255,0.66),rgba(118,148,248,0.56))',
+};
+
+// ── Half 컴포지션: 각 하프는 독립 완성형 블록 (헤더+본문)
+// kind:  'imgCap' | 'bars' | 'donut' | 'textBlock' | 'imgStack' | 'bullets'
+// color: 'a' | 'b' | 'c' | 'd' (이미지 팔레트)
+function half(kind, opts={}){
+  const p = opts.palette || 'a';
+  const H = opts.noHeader ? '' : `<div class="tl h" style="width:${opts.hw||62}%;"></div>`;
+  if(kind==='imgCap'){
+    return `<div class="bc-inner" style="gap:9px;">
+      ${H}
+      <div class="img-block img-${p}" style="flex:1;"></div>
+      <div class="tl m" style="width:82%;"></div>
+      <div class="tl s" style="width:56%;"></div>
+    </div>`;
+  }
+  if(kind==='bars'){
+    return `<div class="bc-inner" style="gap:10px;">
+      ${H}
+      <div style="flex:1;display:flex;flex-direction:column;min-height:0;margin-top:4px;">
+        <div style="flex:1;display:flex;align-items:flex-end;gap:7px;min-height:0;">
+          <div class="bar" style="height:56%;background:linear-gradient(180deg,rgba(108,68,205,0.64),rgba(88,52,185,0.46));"></div>
+          <div class="bar" style="height:88%;background:linear-gradient(180deg,rgba(128,88,225,0.72),rgba(108,68,205,0.54));"></div>
+          <div class="bar" style="height:44%;background:linear-gradient(180deg,rgba(108,68,205,0.60),rgba(88,52,185,0.42));"></div>
+          <div class="bar" style="height:76%;background:linear-gradient(180deg,rgba(148,108,238,0.72),rgba(128,88,225,0.54));"></div>
+          <div class="bar" style="height:58%;background:linear-gradient(180deg,rgba(108,68,205,0.60),rgba(88,52,185,0.44));"></div>
+        </div>
+        <div style="display:flex;gap:7px;margin-top:9px;flex-shrink:0;">
+          <div class="tl s" style="flex:1;"></div>
+          <div class="tl s" style="flex:1;"></div>
+          <div class="tl s" style="flex:1;"></div>
+          <div class="tl s" style="flex:1;"></div>
+          <div class="tl s" style="flex:1;"></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  if(kind==='donut'){
+    return `<div class="bc-inner" style="gap:10px;">
+      ${H}
+      <div style="flex:1;display:flex;align-items:center;gap:12px;min-height:0;">
+        <div style="flex-shrink:0;position:relative;">
+          <svg viewBox="0 0 36 36" style="width:84px;height:84px;transform:rotate(-90deg);display:block;">
+            <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(218,218,228,0.30)" stroke-width="5.2"/>
+            <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(108,68,205,0.72)" stroke-width="5.2" stroke-dasharray="45 82" stroke-linecap="round"/>
+            <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(82,132,228,0.56)" stroke-width="5.2" stroke-dasharray="18 82" stroke-linecap="round" stroke-dashoffset="-45"/>
+            <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(168,138,248,0.48)" stroke-width="5.2" stroke-dasharray="13 82" stroke-linecap="round" stroke-dashoffset="-63"/>
+          </svg>
+        </div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;align-items:center;gap:6px;"><div class="dot" style="background:rgba(108,68,205,0.72);"></div><div class="tl m" style="flex:1;"></div></div>
+          <div style="display:flex;align-items:center;gap:6px;"><div class="dot" style="background:rgba(82,132,228,0.60);"></div><div class="tl m" style="flex:1;width:78%;"></div></div>
+          <div style="display:flex;align-items:center;gap:6px;"><div class="dot" style="background:rgba(168,138,248,0.50);"></div><div class="tl s" style="flex:1;width:62%;"></div></div>
+        </div>
+      </div>
+    </div>`;
+  }
+  if(kind==='textBlock'){
+    return `<div class="bc-inner" style="gap:10px;">
+      ${H}
+      <div style="flex:1;display:flex;flex-direction:column;gap:7px;justify-content:center;">
+        <div class="tl m" style="width:94%;"></div>
+        <div class="tl m" style="width:82%;"></div>
+        <div class="tl s" style="width:88%;"></div>
+        <div class="tl m" style="width:76%;"></div>
+        <div class="tl s" style="width:64%;"></div>
+      </div>
+    </div>`;
+  }
+  if(kind==='bullets'){
+    return `<div class="bc-inner" style="gap:10px;">
+      ${H}
+      <div style="flex:1;display:flex;flex-direction:column;gap:9px;justify-content:center;">
+        <div style="display:flex;align-items:flex-start;gap:8px;"><div class="bullet"></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="tl m" style="width:86%;"></div><div class="tl s" style="width:60%;"></div></div></div>
+        <div style="display:flex;align-items:flex-start;gap:8px;"><div class="bullet"></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="tl m" style="width:78%;"></div><div class="tl s" style="width:54%;"></div></div></div>
+        <div style="display:flex;align-items:flex-start;gap:8px;"><div class="bullet"></div><div style="flex:1;display:flex;flex-direction:column;gap:4px;"><div class="tl m" style="width:82%;"></div><div class="tl s" style="width:64%;"></div></div></div>
+      </div>
+    </div>`;
+  }
+  if(kind==='imgStack'){
+    return `<div class="bc-inner" style="gap:9px;">
+      ${H}
+      <div class="img-block img-${p}" style="flex:1;"></div>
+      <div class="img-block img-c" style="flex:1;"></div>
+    </div>`;
+  }
+  return '';
+}
+
+// 템플릿 = {L: halfKind, R: halfKind, thumb 구성 동일}
+// 6개 템플릿 (좌·우가 서로 다른 맥락을 가진 완성형 슬라이드)
+const TEMPLATES = [
+  {L:{k:'imgCap',p:'a'},     R:{k:'bullets'}},      // 0: 이미지+캡션 / 불릿
+  {L:{k:'textBlock'},        R:{k:'bars'}},          // 1: 텍스트 / 막대
+  {L:{k:'donut'},            R:{k:'textBlock'}},     // 2: 도넛 / 텍스트
+  {L:{k:'bullets'},          R:{k:'imgCap',p:'c'}},  // 3: 불릿 / 이미지+캡션
+  {L:{k:'bars'},             R:{k:'donut'}},         // 4: 막대 / 도넛
+  {L:{k:'imgStack',p:'b'},   R:{k:'textBlock'}},     // 5: 이미지스택 / 텍스트
+];
+
+// 슬라이드 = 서로 다른 템플릿의 좌 / 우 조합
+// 반드시 (텍스트계 + 그래픽계) 쌍이 되도록 구성
+function isGraphic(k){ return k==='imgCap'||k==='bars'||k==='donut'||k==='imgStack'; }
+function layoutHalf(tmplIdx, side){
+  const h = TEMPLATES[tmplIdx][side==='l'?'L':'R'];
+  // 헤더 타이틀은 슬라이드 왼쪽 BC에만
+  return half(h.k, {palette:h.p||'a', noHeader: side!=='l'});
+}
+
+// 기존 layoutHTML은 좌/우 조합으로 생성
+function layoutHTML(idx){
+  // 0:글 | 1:이미지+캡션 | 2:2컬럼 | 3:막대 | 4:도넛
+  if(idx===0){
+    return `<div class="bc-inner" style="justify-content:center;gap:8px;">
+      <div class="tl-h" style="width:65%"></div>
+      <div class="tl-m" style="width:88%"></div>
+      <div class="tl-m" style="width:72%"></div>
+      <div class="tl-s" style="width:58%"></div>
+      <div class="tl-m" style="width:80%"></div>
+      <div class="tl-s" style="width:60%"></div>
+      <div class="tl-m" style="width:74%"></div>
+    </div>`;
+  }
+  if(idx===1){
+    return `<div class="bc-inner" style="gap:8px;">
+      <div class="img-block img-a" style="flex:1;"></div>
+      <div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">
+        <div class="tl-h" style="width:80%"></div>
+        <div class="tl-m" style="width:62%"></div>
+      </div>
+    </div>`;
+  }
+  if(idx===2){
+    return `<div class="bc-inner" style="flex-direction:row;gap:6px;padding:12px 12px;">
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;overflow:hidden;">
+        <div class="img-block img-a" style="flex:1;"></div>
+        <div class="tl-h" style="width:82%"></div>
+        <div class="tl-m" style="width:64%"></div>
+      </div>
+      <div style="flex:1;display:flex;flex-direction:column;gap:6px;overflow:hidden;">
+        <div class="img-block img-c" style="flex:1;"></div>
+        <div class="tl-h" style="width:74%"></div>
+        <div class="tl-m" style="width:56%"></div>
+      </div>
+    </div>`;
+  }
+  if(idx===3){
+    return `<div class="bc-inner" style="gap:6px;">
+      <div class="tl-h" style="width:74%"></div>
+      <div style="flex:1;display:flex;align-items:flex-end;gap:5px;min-height:0;overflow:hidden;">
+        <div style="flex:1;border-radius:3px 3px 0 0;height:62%;background:linear-gradient(180deg,rgba(108,68,205,0.62),rgba(88,52,185,0.44));"></div>
+        <div style="flex:1;border-radius:3px 3px 0 0;height:90%;background:linear-gradient(180deg,rgba(128,88,225,0.68),rgba(108,68,205,0.52));"></div>
+        <div style="flex:1;border-radius:3px 3px 0 0;height:48%;background:linear-gradient(180deg,rgba(108,68,205,0.58),rgba(88,52,185,0.42));"></div>
+        <div style="flex:1;border-radius:3px 3px 0 0;height:78%;background:linear-gradient(180deg,rgba(148,108,238,0.70),rgba(128,88,225,0.54));"></div>
+        <div style="flex:1;border-radius:3px 3px 0 0;height:56%;background:linear-gradient(180deg,rgba(108,68,205,0.60),rgba(88,52,185,0.44));"></div>
+      </div>
+      <div style="height:1px;flex-shrink:0;background:rgba(108,68,205,0.22);"></div>
+    </div>`;
+  }
+  if(idx===4){
+    return `<div class="bc-inner" style="flex-direction:row;align-items:center;justify-content:center;gap:12px;padding:14px 12px;">
+      <div style="position:relative;width:64px;height:64px;flex-shrink:0;">
+        <svg viewBox="0 0 36 36" style="width:64px;height:64px;transform:rotate(-90deg);">
+          <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(218,218,228,0.28)" stroke-width="4.5"/>
+          <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(108,68,205,0.68)" stroke-width="4.5" stroke-dasharray="45 82" stroke-linecap="round"/>
+          <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(82,132,228,0.52)" stroke-width="4.5" stroke-dasharray="18 82" stroke-linecap="round" stroke-dashoffset="-45"/>
+          <circle cx="18" cy="18" r="13" fill="none" stroke="rgba(168,138,248,0.42)" stroke-width="4.5" stroke-dasharray="13 82" stroke-linecap="round" stroke-dashoffset="-63"/>
+        </svg>
+        <div style="position:absolute;top:50%;left:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(248,246,255,0.94);"></div>
+      </div>
+      <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:7px;">
+        <div style="display:flex;align-items:center;gap:5px;"><div style="width:5px;height:5px;border-radius:50%;background:rgba(108,68,205,0.70);flex-shrink:0;"></div><div class="tl-h" style="flex:1;"></div></div>
+        <div style="display:flex;align-items:center;gap:5px;"><div style="width:5px;height:5px;border-radius:50%;background:rgba(82,132,228,0.56);flex-shrink:0;"></div><div class="tl-m" style="flex:1;width:80%"></div></div>
+        <div style="display:flex;align-items:center;gap:5px;"><div style="width:5px;height:5px;border-radius:50%;background:rgba(168,138,248,0.48);flex-shrink:0;"></div><div class="tl-m" style="flex:1;width:65%"></div></div>
+      </div>
+    </div>`;
+  }
+  return '';
+}
+
+// 슬라이드 = 서로 다른 두 템플릿에서 왼쪽·오른쪽을 따와 합성
+// 각 슬라이드는 텍스트계 ↔ 그래픽계 한쌍씩
+const SLIDE_PAIRS = [
+  {l:0, lSide:'l', r:1, rSide:'r'}, // T0-L이미지+캡션 / T1-R막대
+  {l:1, lSide:'l', r:4, rSide:'r'}, // T1-L텍스트 / T4-R도넛
+  {l:4, lSide:'l', r:2, rSide:'r'}, // T4-L막대 / T2-R텍스트
+  {l:3, lSide:'l', r:4, rSide:'r'}, // T3-L불릿 / T4-R도넛
+  {l:2, lSide:'l', r:3, rSide:'r'}, // T2-L도넛 / T3-R이미지+캡션
+  {l:5, lSide:'l', r:0, rSide:'r'}, // T5-L이미지스택 / T0-R불릿
+  {l:0, lSide:'l', r:4, rSide:'r'}, // T0-L이미지+캡션 / T4-R도넛
+  {l:1, lSide:'l', r:3, rSide:'r'}, // T1-L텍스트 / T3-R이미지+캡션
+];
+
+// Stage2 전용: tl/그래픽 요소에 타이밍 주입
+function scheduleS2(el, startMs){
+  if(!el) return;
+  const tls = el.querySelectorAll('.tl');
+  tls.forEach((t,i)=>{
+    t.style.setProperty('--typDur', (468 + i*78)+'ms');
+    t.style.setProperty('--typDel', (startMs + i*124)+'ms');
+  });
+  const imgs = el.querySelectorAll('.img-block, svg, .bar, .dot, .bullet');
+  imgs.forEach((f,i)=>{
+    f.style.setProperty('--fadDur', '832ms');
+    f.style.setProperty('--fadDel', (startMs + i*78)+'ms');
+  });
+}
+
+// ── DOM 참조 ──
+const scene       = document.getElementById('scene');
+const canvas      = document.getElementById('canvas');
+const thumbGallery= document.getElementById('thumbGallery');
+const thumbEls    = [0,1,2,3,4,5].map(i=>document.getElementById('thumb'+i));
+const deckCont    = document.getElementById('deckContainer');
+const deckCards   = [0,1,2,3,4].map(i=>document.getElementById('dc'+i));
+const pCont       = document.getElementById('particleContainer');
+
+let _stopped=false;
+let leftPanel=null, rightPanel=null;
+let majorStage=0;
+
+function positionCanvas(w,h,x,y){
+  canvas.style.width=w+'px';
+  canvas.style.height=h+'px';
+  canvas.style.left=x+'px';
+  canvas.style.top=y+'px';
+}
+function clearPanels(){
+  if(leftPanel){ try{scene.removeChild(leftPanel);}catch(e){} leftPanel=null; }
+  if(rightPanel){ try{scene.removeChild(rightPanel);}catch(e){} rightPanel=null; }
+}
+
+// 썸네일 → BC 날아오는 fly-in
+// 썸네일 중심 좌표 → 캔버스 내 BC 위치. 내용은 완성형 유지.
+// 타이밍 총 3000ms / 슬라이드
+//   0~400  : 썸네일 하이라이트 (좌, 우 순차 200ms)
+//   400~1200: BC 2개 동시 fly-in (800ms)
+//   1200~2700: 합체 상태 hold (1500ms)
+//   2700~3000: fade-out (300ms)
+// Stage 1: Pool 제거, 캔버스 = Stage 2 크기. BC가 양옆 밖에서 슬라이드+페이드인 후 합체.
+async function runSlide0(idx){
+  clearPanels();
+  const pair = SLIDE_PAIRS[idx];
+  const tL = pair.l, tR = pair.r;
+  const sL = pair.lSide, sR = pair.rSide;
+
+  const BCW = S2_BC_W, BCH = S2_BC_H;
+  const lDestX = S2X,             lDestY = S2Y;
+  const rDestX = S2X + BCW,       rDestY = S2Y;
+  const OFF = 120; // 시작 위치 오프셋(캔버스 바깥 좌/우)
+  const lStartX = lDestX - OFF;
+  const rStartX = rDestX + OFF;
+
+  if(idx===0){
+    positionCanvas(S2W, S2H, S2X, S2Y);
+    canvas.innerHTML='';
+    await animA(400,eO,e=>{ canvas.style.opacity=String(e); });
+    canvas.style.opacity='1';
+  }
+
+  // BC 패널 생성
+  const lp = document.createElement('div');
+  lp.className='bc-panel';
+  lp.innerHTML = layoutHalf(tL, sL);
+  lp.style.cssText = `width:${BCW}px;height:${BCH}px;left:0;top:0;opacity:0;z-index:10;transform:translate(${lStartX}px,${lDestY}px);`;
+  scene.appendChild(lp); leftPanel=lp;
+
+  const rp = document.createElement('div');
+  rp.className='bc-panel';
+  rp.innerHTML = layoutHalf(tR, sR);
+  rp.style.cssText = `width:${BCW}px;height:${BCH}px;left:0;top:0;opacity:0;z-index:10;transform:translate(${rStartX}px,${rDestY}px);`;
+  scene.appendChild(rp); rightPanel=rp;
+
+  // Fly-in: 양옆 → 캔버스 안착, 약간의 시간차
+  const FLY=760, LAG=180;
+  const totalDur=FLY+LAG;
+  await animA(totalDur,t=>t,e=>{
+    const now = e*totalDur;
+    const lT = Math.max(0, Math.min(now/FLY, 1));
+    const rT = Math.max(0, Math.min((now-LAG)/FLY, 1));
+    const lE = eO4(lT), rE = eO4(rT);
+    const lx=lerp(lStartX,lDestX,lE);
+    const rx=lerp(rStartX,rDestX,rE);
+    lp.style.transform=`translate(${lx}px,${lDestY}px)`;
+    rp.style.transform=`translate(${rx}px,${rDestY}px)`;
+    lp.style.opacity=String(Math.min(lT*1.6,1));
+    rp.style.opacity=String(Math.min(rT*1.6,1));
+  });
+  lp.style.transform=`translate(${lDestX}px,${lDestY}px)`;
+  rp.style.transform=`translate(${rDestX}px,${rDestY}px)`;
+  lp.style.opacity='1'; rp.style.opacity='1';
+
+  // Hold
+  await wait(1800);
+
+  // Fade-out
+  await animA(320,eO,e=>{
+    lp.style.opacity=String(1-e);
+    rp.style.opacity=String(1-e);
+  });
+  clearPanels();
+}
+
+// ── Stage0 루프 ──
+async function _runStage0Loop(){
+  for(let i=0;i<SLIDE_PAIRS.length;i++){
+    if(_stopped) return;
+    await runSlide0(i);
+    if(_stopped) return;
+  }
+  // 캔버스 fade-out 후 Stage2
+  await animA(400,eO,e=>{
+    canvas.style.opacity=String(1-e);
+  });
+  canvas.style.opacity='0';
+  startStage2();
+}
+function setStageTitle(t){ const el=document.getElementById('stageTitle'); if(el) el.textContent=t; }
+function startStage0(){
+  _stopped=false; majorStage=0;
+  setStageTitle('내용에 맞는 레이아웃을 고르고 있어요');
+  _runStage0Loop().catch(e=>{ if(e && e.message!=='aborted') console.error(e); });
+}
+
+// ══════════════════════════════════════════════════════════════
+//  Stage 2: 큰 캔버스 + 좌/우 완성형 BC 노출 (6슬라이드 × 3초 = 18초)
+// ══════════════════════════════════════════════════════════════
+let s2LeftPanel=null, s2RightPanel=null;
+const S2_BC_W=S2W/2;
+const S2_BC_H=S2H;
+
+function clearS2Panels(){
+  if(s2LeftPanel){ try{scene.removeChild(s2LeftPanel);}catch(e){} s2LeftPanel=null; }
+  if(s2RightPanel){ try{scene.removeChild(s2RightPanel);}catch(e){} s2RightPanel=null; }
+}
+
+async function runSlide2(idx){
+  clearS2Panels();
+  const pair = SLIDE_PAIRS[idx];
+  positionCanvas(S2W, S2H, S2X, S2Y);
+  canvas.innerHTML='';
+
+  const lp2=document.createElement('div');
+  lp2.className='bc-panel s2-mode';
+  lp2.style.cssText=`width:${S2_BC_W}px;height:${S2_BC_H}px;left:0;top:0;opacity:0;transform:translate(${S2X}px,${S2Y}px);`;
+  lp2.innerHTML=layoutHalf(pair.l, pair.lSide);
+  scene.appendChild(lp2); s2LeftPanel=lp2;
+
+  const rp2=document.createElement('div');
+  rp2.className='bc-panel s2-mode';
+  rp2.style.cssText=`width:${S2_BC_W}px;height:${S2_BC_H}px;left:0;top:0;opacity:0;transform:translate(${S2X+S2_BC_W}px,${S2Y}px);`;
+  rp2.innerHTML=layoutHalf(pair.r, pair.rSide);
+  scene.appendChild(rp2); s2RightPanel=rp2;
+
+  // 캔버스 페이드인, 패널은 불투명 유지. 내부 요소는 각자 개별 애니.
+  scheduleS2(lp2, 156);
+  scheduleS2(rp2, 338);
+  await animA(338,eO,e=>{
+    canvas.style.opacity=String(e);
+    lp2.style.opacity=String(e);
+    rp2.style.opacity=String(e);
+  });
+  canvas.style.opacity='1'; lp2.style.opacity='1'; rp2.style.opacity='1';
+
+  await wait(3380);
+
+  // fade-out (300ms)
+  await animA(300,eO,e=>{
+    canvas.style.opacity=String(1-e);
+    lp2.style.opacity=String(1-e);
+    rp2.style.opacity=String(1-e);
+  });
+  clearS2Panels();
+  canvas.style.opacity='0';
+}
+
+async function _runStage2Loop(){
+  const pick=[0,2,4,5,6,7];
+  for(const i of pick){
+    if(_stopped) return;
+    await runSlide2(i);
+    if(_stopped) return;
+  }
+  startStage3();
+}
+function startStage2(){ majorStage=2; setStageTitle('레이아웃에 콘텐츠를 채우고 있어요'); _runStage2Loop().catch(e=>{ if(e && e.message!=='aborted') console.error(e); }); }
+
+// ══════════════════════════════════════════════════════════════
+//  Stage 3: 덱 fan-out + breathe
+// ══════════════════════════════════════════════════════════════
+const fanAngles=[-26,-13,0,13,26];
+const fanX=[-52,-26,0,26,52];
+const cardZ=[-64,-48,-32,-16,0];
+const cardY=[-20,-15,-10,-5,0];
+let breatheStart=null, breatheFired=false, pFired=false;
+let s3CycleStart=null, s3Running=false;
+
+function resetDeck(){
+  deckCont.style.opacity='0';
+  deckCards.forEach((dc,i)=>{ dc.style.opacity='0'; dc.style.transform='translateZ(0) translateY(0) rotate(0deg)'; dc.style.zIndex=String(i+1); });
+  breatheStart=null; breatheFired=false; pFired=false;
+}
+
+// 구간: 0~FAN fan-out, FAN~STACK 스택 수렴, STACK~BREATHE_END breathe, BREATHE_END~FADE_END breathe 유지하며 페이드아웃
+const S3 = { FAN:900, STACK:1900, BREATHE_END:9000, FADE_END:10200 };
+
+function animStage3(el){
+  if(el < S3.FADE_END){
+    // 컨테이너 페이드
+    let cOp = 1;
+    if(el < 300) cOp = el/300;                       // 초반 페이드인
+    else if(el > S3.BREATHE_END) cOp = Math.max(0, 1-(el-S3.BREATHE_END)/(S3.FADE_END-S3.BREATHE_END));
+    deckCont.style.opacity=String(cOp);
+  }
+  deckCards.forEach((dc,i)=>{
+    let rx=0, ty=0, tz=0, rz=0, op=1;
+    if(el < S3.FAN){
+      // fan-out
+      const fT = eO4(Math.min(el / S3.FAN, 1));
+      rz = fanAngles[i]*fT; rx = fanX[i]*fT;
+      op = Math.min(el/200 - i*0.06, 1);
+    } else if(el < S3.STACK){
+      // fan → stack + 스택 Y/Z 점진 적용 (멈칫 제거)
+      const sT = eO((el - S3.FAN) / (S3.STACK - S3.FAN));
+      rz = fanAngles[i]*(1-sT); rx = fanX[i]*(1-sT);
+      ty = cardY[i]*sT; tz = cardZ[i]*sT;
+    } else {
+      // breathe — STACK 이후 페이드아웃까지 계속 떠 있음
+      const bT = (el - S3.STACK)/1000;
+      const rampT = Math.min(bT/0.8, 1);
+      const ease = rampT<1 ? 1-Math.pow(1-rampT,3) : 1;
+      const freq=[0.38,0.42,0.36,0.44,0.40][i];
+      const phase=[0,0.9,1.7,2.6,3.4][i];
+      const amp=[3.2,2.8,3.6,2.4,3.0][i] * ease;
+      rx = 0; rz = 0; tz = cardZ[i];
+      ty = cardY[i] + Math.sin(bT*freq*Math.PI*2+phase)*amp;
+    }
+    dc.style.opacity = String(Math.max(0, Math.min(op,1)));
+    dc.style.transform = `translateX(${rx}px) translateZ(${tz}px) translateY(${ty}px) rotate(${rz}deg)`;
+  });
+}
+function startStage3(){
+  majorStage=3; setStageTitle('완성된 페이지들을 정리하고 있어요'); resetDeck();
+  s3CycleStart=performance.now();
+  s3Running=true;
+  requestAnimationFrame(s3Loop);
+}
+function s3Loop(ts){
+  if(_stopped||!s3Running) return;
+  const el=ts-s3CycleStart;
+  animStage3(el);
+  if(el >= S3.FADE_END){
+    // 페이드아웃 완료 직후 컨테이너·카드 확실히 숨기고 짧은 블랭크 후 다음 사이클
+    resetDeck();
+    deckCont.style.opacity='0';
+    deckCards.forEach(dc=>{ dc.style.opacity='0'; });
+    s3Running=false;
+    setTimeout(()=>{
+      if(_stopped || majorStage!==3) return;
+      s3CycleStart=performance.now();
+      s3Running=true;
+      requestAnimationFrame(s3Loop);
+    }, 400);
+    return;
+  }
+  if(document.hidden) setTimeout(()=>s3Loop(performance.now()),16);
+  else requestAnimationFrame(s3Loop);
+}
+
+// ── 다크모드 ──
+let isDark=false;
+function jumpToStage(n){
+  // 토큰 증가 → 진행 중 wait/animA 즉시 reject
+  _runToken++;
+  _stopped=true; s3Running=false;
+  // 모든 DOM 초기화
+  try{ clearPanels(); }catch(e){}
+  try{ clearS2Panels(); }catch(e){}
+  try{ resetDeck(); }catch(e){}
+  canvas.style.opacity='0'; canvas.innerHTML='';
+  thumbGallery && (thumbGallery.style.opacity='0');
+  thumbEls && thumbEls.forEach && thumbEls.forEach(t=>t.classList.remove('active'));
+  // 다음 프레임에서 새 스테이지 시작 (rejection 전파가 다 풀리도록)
+  setTimeout(()=>{
+    _stopped=false;
+    if(n===1) startStage0();
+    else if(n===2){ positionCanvas(S2W,S2H,S2X,S2Y); startStage2(); }
+    else if(n===3) startStage3();
+  }, 60);
+}
+function toggleTheme(){
+  isDark=!isDark;
+  document.body.classList.toggle('dark',isDark);
+  document.getElementById('toggleIcon').textContent=isDark?'🌙':'☀️';
+  document.getElementById('toggleLabel').textContent=isDark?'다크':'라이트';
+}
+
+// ── 시작 ──
+resetDeck();
+startStage0();
+</script>
+</body>
+</html>
